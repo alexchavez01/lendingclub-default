@@ -1,0 +1,181 @@
+---
+title: "LendingClub Data Cleaning"
+author: "Alex Chavez"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## Load packages
+
+```{r}
+library(tidyverse)
+library(lubridate)
+```
+
+## Read the data
+
+The raw file is too big for GitHub, so it is kept in `data/raw/` (see the README for the download link). We only read the 10 columns we need.
+
+```{r}
+loans_raw <- read_csv("data/raw/LendingClub_2007_to_2018Q4.csv",
+                      col_select = c(loan_amnt, term, int_rate, grade, annual_inc,
+                                     emp_length, dti, purpose, issue_d, loan_status))
+
+nrow(loans_raw)
+head(loans_raw)
+```
+
+## Fix the formats
+
+- `term` is text like " 36 months", so we pull out the number.
+- `int_rate` may be stored as text like "13.56%", so we pull out the number.
+- `emp_length` is text like "< 1 year", "5 years" or "10+ years". We turn it into 0 to 10, and "n/a" becomes NA.
+- `issue_d` is text like "Dec-2013", so we turn it into a date.
+
+```{r}
+loans <- loans_raw %>%
+  mutate(
+    term = parse_number(as.character(term)),
+    int_rate = parse_number(as.character(int_rate)),
+    emp_length = case_when(
+      emp_length == "< 1 year" ~ 0,
+      emp_length == "n/a" ~ NA_real_,
+      TRUE ~ parse_number(emp_length)
+    ),
+    issue_d = my(issue_d)
+  )
+
+head(loans)
+```
+
+## Filter to 36-month loans issued 2012–2014
+
+We save the row count before each step so we can report how many rows were removed.
+
+```{r}
+n_start <- nrow(loans)
+
+loans <- loans %>%
+  filter(term == 36)
+n_after_term <- nrow(loans)
+
+loans <- loans %>%
+  filter(year(issue_d) >= 2012, year(issue_d) <= 2014)
+n_after_year <- nrow(loans)
+```
+
+## Make the outcome variable
+
+First we look at which loan statuses are left.
+
+```{r}
+loans %>%
+  count(loan_status, sort = TRUE)
+```
+
+Fully Paid = 0 and Charged Off or Default = 1. Every other status (like Current or Late) does not have a final outcome yet, so we drop it.
+
+```{r}
+loans <- loans %>%
+  filter(loan_status %in% c("Fully Paid", "Charged Off", "Default")) %>%
+  mutate(default = ifelse(loan_status == "Fully Paid", 0, 1))
+n_after_status <- nrow(loans)
+```
+
+## Missing values
+
+```{r}
+colSums(is.na(loans))
+```
+
+We drop rows that have a missing value in any column.
+
+```{r}
+loans <- loans %>%
+  drop_na()
+n_after_na <- nrow(loans)
+```
+
+## Duplicates
+
+```{r}
+loans <- loans %>%
+  distinct()
+n_after_dup <- nrow(loans)
+```
+
+## Rows removed at each step
+
+```{r}
+cleaning_log <- tibble(
+  step = c("Start (all loans)",
+           "Keep 36-month loans",
+           "Keep loans issued 2012-2014",
+           "Keep Fully Paid, Charged Off, Default",
+           "Drop missing values",
+           "Drop duplicates"),
+  rows_left = c(n_start, n_after_term, n_after_year,
+                n_after_status, n_after_na, n_after_dup)
+) %>%
+  mutate(rows_removed = lag(rows_left) - rows_left)
+
+cleaning_log
+```
+
+## Check for data leakage
+
+We only kept information known when the loan was issued. Columns recorded later (like payments received or recoveries) would leak the answer to the model, so we make sure none of them are in the data. We also remove `loan_status` and `term` because `default` now replaces `loan_status`, and every loan is 36 months.
+
+```{r}
+loans <- loans %>%
+  select(-loan_status, -term)
+
+names(loans)
+
+post_issuance <- c("total_pymnt", "total_rec_prncp", "total_rec_int", "recoveries",
+                   "collection_recovery_fee", "last_pymnt_d", "last_pymnt_amnt",
+                   "out_prncp", "last_credit_pull_d")
+
+any(names(loans) %in% post_issuance)
+```
+
+## Quick checks
+
+```{r}
+summary(loans)
+```
+
+Overall default rate:
+
+```{r}
+loans %>%
+  summarize(default_rate = mean(default))
+```
+
+```{r}
+ggplot(loans, aes(x = factor(default))) +
+  geom_bar(fill = "steelblue") +
+  labs(title = "Number of Repaid vs Defaulted Loans",
+       x = "Default (0 = Fully Paid, 1 = Charged Off/Default)",
+       y = "Number of loans")
+```
+
+```{r}
+loans %>%
+  count(year = year(issue_d)) %>%
+  ggplot(aes(x = factor(year), y = n)) +
+  geom_col(fill = "steelblue") +
+  labs(title = "Loans Issued per Year", x = "Year", y = "Number of loans")
+```
+
+## Save the clean data
+
+```{r}
+saveRDS(loans, "data/loans_clean.rds")
+write_csv(cleaning_log, "data/cleaning_log.csv")
+```
+
+The clean data can be loaded in other files with `loans <- readRDS("data/loans_clean.rds")`.

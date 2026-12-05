@@ -1,0 +1,7 @@
+step,rows_left,rows_removed
+Start (all loans),2260701,NA
+Keep 36-month loans,1609754,650947
+Keep loans issued 2012-2014,306462,1303292
+"Keep Fully Paid, Charged Off, Default",306462,0
+Drop missing values,290092,16370
+Drop duplicates,290091,1

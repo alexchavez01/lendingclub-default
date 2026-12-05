@@ -1,0 +1,1 @@
+load("/Users/alexchavez/Desktop/lendingclub-default/data/loans_clean.rds")
