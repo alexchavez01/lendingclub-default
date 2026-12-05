@@ -4,7 +4,7 @@ Alex Chavez, Anis Jad, Yixue Wang
 
 ## Abstract
 
-_To be added._
+This study examines which borrower and loan characteristics are associated with default among LendingClub borrowers and whether those characteristics can improve default prediction beyond loan grade alone. The analysis uses 290,091 completed 36-month loans issued from 2012 through 2014. Loans recorded as charged off or in default were classified as defaults. The overall default rate was 12.9%. The observed default rate rose from 5.3% for grade A loans to 32.8% for grade G loans, although grade G contained only 198 loans. Default rates were generally lower in higher income groups and increased from 10.1% to 18.2% across the debt-to-income categories. Differences by employment length were smaller. To evaluate whether borrower and loan characteristics add predictive value, the modeling analysis will compare a grade-only logistic regression, a multivariable logistic regression, and a decision tree using an out-of-time test set.
 
 ## Data
 
