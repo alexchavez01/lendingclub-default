@@ -147,8 +147,7 @@ median_income = median(annual_inc),
 median_dti = median(dti),
 median_interest_rate = median(int_rate),
 median_employment = median(emp_length),
-.groups = "drop"
-  ) |>
+.groups = "drop") |>
   knitr::kable(
     digits = 2,
     col.names = c("Loan outcome", "Loans", "Median loan amount",
