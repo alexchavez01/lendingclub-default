@@ -1,0 +1,445 @@
+---
+title: "LendingClub Loan Default: Modeling"
+author: "Anis Jad Hassini"
+output:
+  pdf_document: default
+  html_document: default
+date: "2026-12-01"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Data Preparation and Partitioning
+
+```{r}
+library(tidyverse)
+library(lubridate)
+library(caret)
+library(plotROC)
+library(rpart)
+library(rpart.plot)
+```
+
+
+```{r}
+loans <- readRDS("data/loans_clean.rds")
+head(loans)
+dim(loans)
+```
+
+
+```{r}
+loans <- loans %>%
+  mutate(grade = factor(grade),
+    purpose = factor(purpose))
+loans
+```
+
+```{r}
+loans_train <- loans %>%
+  filter(year(issue_d) <= 2013)
+loans_train
+
+loans_test <- loans %>%
+  filter(year(issue_d) == 2014)
+loans_test
+```
+
+# Class Imbalance
+
+```{r}
+loans_train %>%
+  group_by(default) %>%
+  summarize(n = n()) %>%
+  mutate(proportion = n / sum(n))
+```
+The training dataset is imbalanced, with 87.56% of loans fully paid and only 12.44% defaulted. This means that a model that always predicts repayment would achieve high accuracy without identifying any defaults.
+
+Given this class imbalance, accuracy alone is not sufficient to evaluate model performance. We use sensitivity to assess how well our models identify defaults and precision to evaluate the reliability of these predictions. In addition, balanced accuracy and F1-score provide a more comprehensive evaluation of classification performance, while ROC-AUC allows us to compare the models independently of the classification threshold.
+
+# Model 1: Grade-Only Logistic Regression
+
+```{r}
+fit_1 <- glm(default ~ grade, data = loans_train, family = binomial(link = "logit"))
+summary(fit_1)
+```
+All loan grades have positive coefficients and statistically significant p-values (p < 0.05) compared to Grade A. This indicates that borrowers with lower credit grades have significantly higher odds of defaulting. The results suggest a strong association between LendingClub's loan grade and default risk.
+
+```{r}
+pred_grade <- predict(fit_1, newdata = loans_test, type = "response")
+head(pred_grade)
+```
+
+```{r}
+loans_test_2 <- loans_test %>%
+  mutate(pred_prob = pred_grade) %>%
+  select(grade, default, pred_prob) %>%
+  head(10)
+loans_test_2
+```
+
+
+The grade-only model assigns the same probability of default to all borrowers within the same loan grade. However, borrowers with the same grade can have different repayment outcomes. This highlights a limitation of using grade as the only predictor and motivates the inclusion of additional borrower and loan characteristics.
+
+```{r}
+class_grade <- ifelse(pred_grade > 0.5, 1, 0)
+table(class_grade)
+```
+Using a classification threshold of 0.5, the grade-only logistic regression model predicts all loans as fully paid. None of the estimated default probabilities exceed the threshold. As a result, the model fails to identify any defaults at this threshold, highlighting the limitations of using a standard classification threshold on an imbalanced dataset.
+
+```{r}
+cm_grade <- confusionMatrix(
+  factor(class_grade, levels = c(0, 1)),
+  factor(loans_test$default, levels = c(0, 1)),
+  positive = "1")
+cm_grade
+```
+
+The grade-only logistic regression model achieved an accuracy of 86.68%. However, its sensitivity was 0% and its specificity was 100%, which means that all loans were classified as fully paid. The model failed to identify any of the 20,370 actual defaults. Its balanced accuracy of 50% highlights why accuracy alone is insufficient for evaluating an imbalanced dataset.
+
+```{r}
+g_grade <- loans_test %>%
+  mutate(pred_prob = pred_grade) %>%
+  ggplot(aes(m = pred_prob, d = default)) +
+  geom_roc() +
+  style_roc()
+
+auc_grade <- round(calc_auc(g_grade)$AUC, 4)
+
+g_grade + 
+  annotate("text", x = 0.75, y = 0.25,
+           label = paste("AUC =", auc_grade))
+```
+
+The grade-only logistic regression model achieved an AUC of 0.6518, indicating limited ability to distinguish between borrowers who defaulted and those who fully repaid their loans. Although loan grade provides useful information about default risk, the results suggest that including additional borrower and loan characteristics may improve predictive performance.
+
+# Model 2: Multiple Logistic Regression
+
+```{r}
+fit_2 <- glm(default ~ grade + annual_inc + dti + emp_length + loan_amnt + int_rate + purpose, data = loans_train, family = binomial(link = "logit"))
+summary(fit_2)
+```
+
+```{r}
+summary(loans_train$annual_inc)
+```
+```{r}
+loans_train %>%
+  mutate(pred_prob = fitted(fit_2)) %>%
+  arrange(pred_prob) %>%
+  select(annual_inc, grade, default, pred_prob) %>%
+  head(10)
+```
+Annual income is highly right-skewed, with a median of 60,000 dollars and a maximum of approximately 7.14 million dollars. The borrowers with the lowest predicted default probabilities all had annual incomes over $1 million. We choose to apply a log transformation to annual income to reduce the impact of extreme values without removing any observations.
+
+```{r}
+fit_2_log <- glm(default ~ grade + log(annual_inc) + dti + emp_length + loan_amnt + int_rate + purpose, data = loans_train, family = binomial(link = "logit"))
+summary(fit_2_log)
+```
+
+We can see that the AIC decreased from 98,580 to 98,378, which means that we have a better fit to the training data.
+
+```{r}
+pred_2 <- predict(fit_2_log, newdata = loans_test, type = "response")
+head(pred_2)
+```
+
+```{r}
+class_2 <- ifelse(pred_2 > 0.5, 1, 0)
+table(class_2)
+```
+
+```{r}
+cm_2 <- confusionMatrix(factor(class_2, levels = c(0, 1)), factor(loans_test$default, levels = c(0, 1)), positive = "1")
+cm_2
+```
+The multiple logistic regression model achieved an accuracy of 86.68%, similar to the grade-only model. However, it correctly identified only 2 out of 20,370 actual defaults. Despite including additional borrower and loan characteristics, the model still struggles to identify defaults at the 0.5 classification threshold.
+
+```{r}
+g_2 <- loans_test %>%
+  mutate(pred_prob = pred_2) %>%
+  ggplot(aes(m = pred_prob, d = default)) + geom_roc() + style_roc()
+
+auc_2 <- round(calc_auc(g_2)$AUC, 4)
+
+g_2 + annotate("text", x = 0.75, y = 0.25,
+               label = paste("AUC =", auc_2))
+```
+The multiple logistic regression model achieved an AUC of 0.6658, compared to 0.6518 for the grade-only model. This suggests that additional borrower and loan characteristics provide some predictive value beyond LendingClub's loan grade. However, the improvement is relatively small, and the model still has limited discriminatory ability.
+
+# Model 3: Decision Tree
+
+```{r}
+fit_3 <- rpart(factor(default) ~ grade + annual_inc + dti + emp_length + loan_amnt + int_rate + purpose, data = loans_train, method = "class")
+fit_3
+
+fit_3_2 <- rpart(factor(default) ~ grade + annual_inc + dti + emp_length + loan_amnt + int_rate + purpose, data = loans_train, method = "class", control = rpart.control(cp = 0.001))
+fit_3_2
+```
+The decision tree did not produce any splits, even after reducing the cp. The model assigns the same default probability to all borrowers. This result may be explained by the class imbalance in the training dataset.
+
+```{r}
+pred_3 <- predict(fit_3, newdata = loans_test, type = "prob")[, "1"]
+head(pred_3)
+```
+
+```{r}
+class_3 <- ifelse(pred_3 > 0.5, 1, 0)
+table(class_3)
+```
+
+```{r}
+cm_3 <- confusionMatrix(factor(class_3, levels = c(0, 1)), factor(loans_test$default, levels = c(0, 1)), positive = "1" )
+cm_3
+```
+
+The decision tree achieved an accuracy of 86.68% but failed to identify any actual defaults. Since the tree did not produce any splits, all borrowers were classified as fully paid. This further highlights the limitations of evaluating models based on accuracy alone when dealing with imbalanced data.
+
+```{r}
+g_3 <- loans_test %>%
+  mutate(pred_prob = pred_3) %>%
+  ggplot(aes(m = pred_prob, d = default)) +
+  geom_roc() +
+  style_roc()
+
+auc_3 <- round(calc_auc(g_3)$AUC, 4)
+
+g_3 + annotate("text", x = 0.75, y = 0.25, label = paste("AUC =", auc_3))
+```
+The decision tree achieved an AUC of 0.5, which means that the model has no discriminatory ability. Since the tree did not produce any splits, it assigns the same probability of default to all borrowers.
+
+# Downsampling
+
+```{r}
+loans_train_2 <- loans_train %>%
+  mutate(default = factor(default))
+```
+
+```{r}
+set.seed(1)
+
+fit_2_down <- train(default ~ grade + log(annual_inc) + dti + emp_length + loan_amnt + int_rate + purpose, data = loans_train_2, method = "glm", family = binomial(link = "logit"), trControl = trainControl(method = "none", sampling = "down"))
+fit_2_down
+```
+```{r}
+pred_2_down <- predict(fit_2_down, newdata = loans_test, type = "prob")[, "1"]
+head(pred_2_down)
+```
+
+```{r}
+class_2_down <- ifelse(pred_2_down > 0.5, 1, 0)
+table(class_2_down)
+```
+
+```{r}
+cm_2_down <- confusionMatrix(
+  factor(class_2_down, levels = c(0, 1)),
+  factor(loans_test$default, levels = c(0, 1)), positive = "1")
+cm_2_down
+```
+After downsampling, sensitivity increased from approximately 0% to 59.10%, while balanced accuracy increased from 50% to 61.97%. The model correctly identified 12,039 actual defaults compared to only 2 before downsampling. However,  accuracy decreased to 64.07%, and the number of false positives increased. These results show the trade-off between identifying defaults and correctly classifying fully paid loans.
+
+```{r}
+g_2_down <- loans_test %>%
+  mutate(pred_prob = pred_2_down) %>%
+  ggplot(aes(m = pred_prob, d = default)) +
+  geom_roc() +
+  style_roc()
+
+auc_2_down <- round(calc_auc(g_2_down)$AUC, 4)
+
+g_2_down + annotate("text", x = 0.75, y = 0.25,
+                    label = paste("AUC =", auc_2_down))
+```
+After downsampling, the AUC is almost the same by only decreasing from 0.6658 to 0.6649. Although downsampling substantially improved sensitivity and balanced accuracy, the model's ability to distinguish between defaulted and fully paid loans remained nearly unchanged.
+
+```{r}
+set.seed(1)
+fit_3_down <- train(default ~ grade + annual_inc + dti + emp_length + loan_amnt + int_rate + purpose, data = loans_train_2, method = "rpart", trControl = trainControl(method = "none", sampling = "down"), tuneGrid = data.frame(cp = 0.01))
+fit_3_down
+```
+
+```{r}
+fit_3_down$finalModel
+```
+
+```{r}
+tree_plot <- fit_3_down$finalModel
+
+tree_plot$ylevels <- c("Fully Paid", "Default")
+
+rpart.plot(tree_plot,
+           type = 2,
+           extra = 104,
+           digits = 4,
+           fallen.leaves = TRUE,
+           box.palette = c("Greens", "Reds"),
+           main = "Decision Tree After Downsampling")
+```
+After downsampling, the decision tree produced a split based on interest rate at 13.02%. Borrowers with interest rates below this value were classified as fully paid, while those with higher or equal interest rates were classified as defaults. This suggests that interest rate is an important predictor of loan default in the decision tree model. 
+
+
+```{r}
+pred_3_down <- predict(fit_3_down, newdata = loans_test, type = "prob")[, "1"]
+head(pred_3_down)
+```
+
+```{r}
+class_3_down <- ifelse(pred_3_down > 0.5, 1, 0)
+table(class_3_down)
+```
+
+```{r}
+cm_3_down <- confusionMatrix(factor(class_3_down, levels = c(0, 1)), factor(loans_test$default, levels = c(0, 1)), positive = "1")
+cm_3_down
+```
+After downsampling, the decision tree correctly identified 12,290 defaults compared to none before downsampling. Sensitivity increased to 60.33%, and balanced accuracy increased to 61.58%. However, overall accuracy decreased to 62.49%, as more fully paid loans were incorrectly classified as defaults.
+
+```{r}
+g_3_down <- loans_test %>%
+  mutate(pred_prob = pred_3_down) %>%
+  ggplot(aes(m = pred_prob, d = default)) +
+  geom_roc() +
+  style_roc()
+
+auc_3_down <- round(calc_auc(g_3_down)$AUC, 4)
+
+g_3_down + annotate("text", x = 0.75, y = 0.25,
+                    label = paste("AUC =", auc_3_down))
+```
+After downsampling, the decision tree's AUC increased from 0.5 to 0.6158. This shows that the model is now able to distinguish between defaulted and fully paid loans. However, its predictive performance remains lower than that of the multiple logistic regression model in terms of AUC.
+
+# Threshold Adjustment
+
+```{r}
+pred_2_train <- predict(fit_2_log, newdata = loans_train, type = "response")
+
+class_2_train <- ifelse(pred_2_train > 0.15, 1, 0)
+
+confusionMatrix(factor(class_2_train, levels = c(0, 1)), factor(loans_train$default, levels = c(0, 1)), positive = "1")
+```
+
+```{r}
+class_2_train <- ifelse(pred_2_train > 0.10, 1, 0)
+
+confusionMatrix(factor(class_2_train, levels = c(0, 1)), factor(loans_train$default, levels = c(0, 1)), positive = "1")
+```
+
+```{r}
+class_2_train <- ifelse(pred_2_train > 0.20, 1, 0)
+
+confusionMatrix(factor(class_2_train, levels = c(0, 1)), factor(loans_train$default, levels = c(0, 1)), positive = "1")
+```
+
+```{r}
+class_2_train <- ifelse(pred_2_train > 0.125, 1, 0)
+
+confusionMatrix(factor(class_2_train, levels = c(0, 1)), factor(loans_train$default, levels = c(0, 1)), positive = "1")
+```
+
+We tested four classification thresholds using the training dataset. The threshold of 0.125 achieved the highest balanced accuracy of 61.56%, with a sensitivity of 64.14% and a specificity of 58.98%. Therefore, we selected this threshold for evaluation on the test dataset.
+
+```{r}
+class_2_adj <- ifelse(pred_2 > 0.125, 1, 0)
+cm_2_adj <- confusionMatrix(factor(class_2_adj, levels = c(0, 1)), factor(loans_test$default, levels = c(0, 1)), positive = "1")
+cm_2_adj
+```
+
+After lowering the classification threshold to 0.125, sensitivity increased to 58.37% and balanced accuracy increased to 62.03%. These results are similar to those obtained after downsampling. However, threshold adjustment allows us to retain all training observations while maintaining the original AUC of 0.6658.
+
+```{r}
+pred_grade_train <- predict(fit_1, newdata = loans_train, type = "response")
+
+class_grade_train <- ifelse(pred_grade_train > 0.125, 1, 0)
+
+confusionMatrix(factor(class_grade_train, levels = c(0, 1)), factor(loans_train$default, levels = c(0, 1)), positive = "1")
+```
+```{r}
+class_grade_train <- ifelse(pred_grade_train > 0.10, 1, 0)
+
+confusionMatrix(factor(class_grade_train, levels = c(0, 1)), factor(loans_train$default, levels = c(0, 1)), positive = "1")
+```
+
+```{r}
+class_grade_train <- ifelse(pred_grade_train > 0.20, 1, 0)
+
+confusionMatrix(factor(class_grade_train, levels = c(0, 1)), factor(loans_train$default, levels = c(0, 1)), positive = "1")
+```
+For the grade-only model, we tested three classification thresholds using the training dataset. The threshold of 0.125 achieved the highest balanced accuracy of 60.02%. Therefore, we selected this threshold for evaluation on the test dataset.
+
+```{r}
+class_grade_adj <- ifelse(pred_grade > 0.125, 1, 0)
+
+cm_grade_adj <- confusionMatrix(factor(class_grade_adj, levels = c(0, 1)), factor(loans_test$default, levels = c(0, 1)), positive = "1")
+cm_grade_adj
+```
+
+After lowering the threshold to 0.125, the grade-only model achieved a sensitivity of 65.54% and a balanced accuracy of 61.99%. Compared to Model 2, it identified more defaults but also produced more false positives. Both models achieved nearly identical balanced accuracy, suggesting that the additional predictors provide limited improvement in classification performance.
+
+# Interpretation of Logistic Regression Coefficients
+
+```{r}
+summary(fit_2_log)
+exp(coef(fit_2_log))
+```
+
+At a significance level of 0.05, annual income, DTI, loan amount, and interest rate are statistically significant, while employment length is not. Higher income is associated with lower odds of default. A one-percentage-point increase in interest rate increases the estimated odds of default by 12.39%, while small-business loans have nearly twice the odds of default compared to car loans, holding other variables constant. However, these additional characteristics only slightly improve predictive performance beyond loan grade alone.
+
+# Final Model Comparison
+
+```{r}
+model_comparison <- tibble(
+  Model = c(
+    "Grade only",
+    "Multiple logistic",
+    "Decision tree",
+    "Multiple logistic (downsampling)",
+    "Decision tree (downsampling)",
+    "Grade only (adjusted threshold)",
+    "Multiple logistic (adjusted threshold)"),
+  Accuracy = c(86.68, 86.68, 86.68, 64.07, 62.49, 59.38, 64.71),
+  Sensitivity = c(0, 0.01, 0, 59.10, 60.33, 65.54, 58.37),
+  Specificity = c(100, 100, 100, 64.84, 62.82, 58.44, 65.68),
+  Precision = c(NA, 25, NA, 20.53, 19.96, 19.51, 20.72),
+  Balanced_Accuracy = c(50, 50, 50, 61.97, 61.58, 61.99, 62.03),
+  AUC = c(auc_grade, auc_2, auc_3, auc_2_down, auc_3_down, auc_grade, auc_2)) %>%
+mutate(F1 = ifelse(Sensitivity == 0, 0, 2 * Precision * Sensitivity / (Precision + Sensitivity)))
+model_comparison
+```
+
+Looking at the results in the table above, we can see that the multiple logistic regression model with an adjusted threshold achieved the highest F1-score and balanced accuracy. However, the differences between the models after addressing class imbalance remain relatively small.
+
+```{r}
+roc_comparison <- tibble(
+  default = loans_test$default,
+  Grade_only = pred_grade,
+  Multiple_logistic = pred_2,
+  Decision_tree = pred_3,
+  Logistic_down = pred_2_down,
+  Tree_down = pred_3_down
+)
+
+roc_comparison %>%
+  pivot_longer(
+    cols = -default,
+    names_to = "Model",
+    values_to = "pred_prob"
+  ) %>%
+  ggplot(aes(m = pred_prob, d = default, color = Model)) +
+  geom_roc(n.cuts = 0) +
+  style_roc() +
+  labs(title = "ROC Curves for Model Comparison")
+```
+Adjusting the classification threshold does not change the predicted probabilities or the AUC so for this graph, we keep only the first five models.
+
+Based on this graph, the multiple logistic regression model achieved the highest AUC (0.6658), slightly outperforming the grade-only model (0.6518). Downsampling improved the decision tree but had almost no effect on the AUC of logistic regression. Overall, adding borrower and loan characteristics provides only a modest improvement in predictive performance.
+
+# Conclusion
+
+Through this analysis, we found that several borrower and loan characteristics are significantly associated with loan default. However, what stands out is how little these variables improve predictive performance beyond LendingClub's loan grade alone, with the AUC increasing from 0.6518 to 0.6658.
+
+Exploring different approaches to address class imbalance showed us the limitations of relying on accuracy alone. While both downsampling and threshold adjustment improved default detection, adjusting the threshold allowed us to achieve similar results without losing training observations.
+
+Despite these improvements, our models still have limited predictive ability. It would be interesting to explore whether incorporating additional borrower characteristics, such as credit history, could improve default prediction
