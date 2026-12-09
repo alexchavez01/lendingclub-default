@@ -6,9 +6,6 @@ Alex Chavez, Anis Jad, Yixue Wang
 
 This study investigates which borrower characteristics and loan attributes are associated with default among LendingClub loans, and examines whether these factors can enhance the ability to predict defaults beyond what is captured by the "loan grade" alone. The analysis focuses on 290,091 fully settled 36-month loans issued between 2012 and 2014, with loans classified as "charged off" or "defaulted" categorized as defaults. The overall default rate is 12.9%. Default rates increase as loan grades decline: from 5.3% for Grade A loans to 32.8% for Grade G loans. In general, higher-income groups exhibit lower default rates, while default rates vary from 10.1% to 18.2% across different debt-to-income ratio categories. Differences in default rates across groups with varying lengths of employment are relatively minor. To assess whether borrower characteristics and loan attributes provide additional predictive value, this study constructs and compares three modeling approaches: logistic regression based solely on loan grade, multivariate logistic regression, and decision tree models. These models are evaluated using an "out-of-time" test set.
 
-## Delete this after: To Anis
-The clearest pattern was for grade: the observed default rate rose from 5.3% for grade A to 32.8% for grade G, though grade G had only 198 loans. Beyond grade, I’d focus on dti and annual inc when comparing the full model with the grade-only model. Default rates rose from 10.1% to 18.2% across the DTI groups and were generally lower in higher income groups. purpose also showed differences: 22.1% for small-business loans versus 10.0% for car loans. The differences across emp_length groups were smaller, with rates ranging from 11.9% to 14.1%. The overall default rate was 12.9%.
-
 ## Data
 
 The raw data is not stored in this repo because the file is about 1.6 GB.
