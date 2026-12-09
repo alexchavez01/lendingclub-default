@@ -79,8 +79,7 @@ loans |>
   ) |>
   knitr::kable(
     col.names = c("Loans", "Defaults", "Default rate"),
-    format.args = list(big.mark = ",")
-  )
+    format.args = list(big.mark = ","))
 ```
 
 ## Default rate by loan grade
@@ -94,12 +93,10 @@ show_rate_table(grade_rates, "Loan grade")
 ggplot(grade_rates, aes(x = grade, y = default_rate)) +
   geom_col(fill = bar_fill) +
   scale_y_continuous(labels = percent_axis) +
-  labs(
-    title = "Figure 1. Default rate by loan grade",
+  labs(title = "Figure 1. Default rate by loan grade",
     x = "Loan grade",
-    y = "Default rate"
-  ) +
-  theme_minimal()
+    y = "Default rate") +
+theme_minimal()
 ```
 
 Default rates rose at every step from grade A to grade G, from 5.3% to 32.8%. The grade G estimate was based on 198 loans, whereas the grade A estimate was based on 60,495 loans.
@@ -112,17 +109,13 @@ purpose_rates <- default_summary(loans, purpose_label) |>
 
 show_rate_table(purpose_rates, "Loan purpose")
 
-ggplot(
-  purpose_rates,
-  aes(x = default_rate, y = reorder(purpose_label, default_rate))
-) +
+ggplot(purpose_rates,
+  aes(x = default_rate, y = reorder(purpose_label, default_rate))) +
   geom_col(fill = bar_fill) +
   scale_x_continuous(labels = percent_axis) +
-  labs(
-    title = "Figure 2. Default rate by loan purpose",
+  labs(title = "Figure 2. Default rate by loan purpose",
     x = "Default rate",
-    y = NULL
-  ) +
+    y = NULL) +
   theme_minimal()
 ```
 
@@ -133,13 +126,9 @@ The data code less than one year of employment as 0 and ten or more years as 10.
 ```{r employment}
 employment_rates <- default_summary(loans, emp_length) |>
   arrange(emp_length) |>
-  mutate(
-    emp_length = case_when(
-      emp_length == 0 ~ "Less than 1 year",
-      emp_length == 10 ~ "10 or more years",
-      TRUE ~ as.character(emp_length)
-    )
-  )
+  mutate(emp_length = case_when(emp_length == 0 ~ "Less than 1 year",
+emp_length == 10 ~ "10 or more years",
+TRUE ~ as.character(emp_length)))
 
 show_rate_table(employment_rates, "Employment length (years)")
 ```
@@ -148,17 +137,13 @@ show_rate_table(employment_rates, "Employment length (years)")
 
 ```{r income}
 income_rates <- default_summary(loans, income_group)
-
 show_rate_table(income_rates, "Annual income")
-
 ggplot(income_rates, aes(x = default_rate, y = income_group)) +
   geom_col(fill = bar_fill) +
   scale_x_continuous(labels = percent_axis) +
-  labs(
-    title = "Figure 3. Default rate by annual income",
+  labs(title = "Figure 3. Default rate by annual income",
     x = "Default rate",
-    y = "Annual income"
-  ) +
+    y = "Annual income") +
   theme_minimal()
 ```
 
@@ -166,17 +151,13 @@ ggplot(income_rates, aes(x = default_rate, y = income_group)) +
 
 ```{r dti}
 dti_rates <- default_summary(loans, dti_group)
-
 show_rate_table(dti_rates, "Debt-to-income ratio")
-
 ggplot(dti_rates, aes(x = dti_group, y = default_rate)) +
   geom_col(fill = bar_fill) +
   scale_y_continuous(labels = percent_axis) +
-  labs(
-    title = "Figure 4. Default rate by debt-to-income ratio",
+  labs(title = "Figure 4. Default rate by debt-to-income ratio",
     x = "Debt-to-income ratio",
-    y = "Default rate"
-  ) +
+    y = "Default rate") +
   theme_minimal()
 ```
 
@@ -185,22 +166,18 @@ ggplot(dti_rates, aes(x = dti_group, y = default_rate)) +
 ```{r outcome-summary}
 loans |>
   group_by(outcome) |>
-  summarise(
-    n_loans = n(),
-    median_loan_amount = median(loan_amnt),
-    median_income = median(annual_inc),
-    median_dti = median(dti),
-    median_interest_rate = median(int_rate),
-    median_employment = median(emp_length),
-    .groups = "drop"
+  summarise(n_loans = n(),
+median_loan_amount = median(loan_amnt),
+median_income = median(annual_inc),
+median_dti = median(dti),
+median_interest_rate = median(int_rate),
+median_employment = median(emp_length),
+.groups = "drop"
   ) |>
   knitr::kable(
     digits = 2,
-    col.names = c(
-      "Loan outcome", "Loans", "Median loan amount ($)",
-      "Median income ($)", "Median DTI", "Median interest rate (%)",
-      "Median employment (years)"
-    ),
-    format.args = list(big.mark = ",")
-  )
+    col.names = c("Loan outcome", "Loans", "Median loan amount ($)",
+"Median income ($)", "Median DTI", "Median interest rate (%)",
+"Median employment (years)"),
+    format.args = list(big.mark = ","))
 ```
