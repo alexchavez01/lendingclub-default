@@ -61,8 +61,7 @@ loans |>
   summarise(
     loans = n(),
     defaults = sum(default),
-    default_rate = scales::label_percent(accuracy = 0.1)(mean(default))
-  ) |>
+    default_rate = scales::label_percent(accuracy = 0.1)(mean(default))) |>
   knitr::kable(
     col.names = c("Loans", "Defaults", "Default rate"),
     format.args = list(big.mark = ","))
