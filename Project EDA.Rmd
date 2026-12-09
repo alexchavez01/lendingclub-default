@@ -15,8 +15,7 @@ knitr::opts_chunk$set(
   message = FALSE,
   warning = FALSE,
   fig.width = 7,
-  fig.height = 4
-)
+  fig.height = 4)
 
 loans <- readRDS("C:\\Users\\wangy\\Desktop\\loans_clean.rds")
 loans <- loans |>
