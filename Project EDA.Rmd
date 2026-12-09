@@ -19,7 +19,6 @@ knitr::opts_chunk$set(
 )
 
 loans <- readRDS("C:\\Users\\wangy\\Desktop\\loans_clean.rds")
-
 loans <- loans |>
   mutate(
     income_group = cut(
@@ -27,23 +26,16 @@ loans <- loans |>
       breaks = c(0, 50000, 75000, 100000, 150000, Inf),
       labels = c(
         "Under $50k", "$50k to under $75k", "$75k to under $100k",
-        "$100k to under $150k", "$150k and above"
-      ),
-      right = FALSE
-    ),
-    dti_group = cut(
-      dti,
+        "$100k to under $150k", "$150k and above"),
+right = FALSE),
+    dti_group = cut(dti,
       breaks = c(0, 10, 20, 30, Inf),
       labels = c("Under 10", "10 to under 20", "20 to under 30", "30 and above"),
-      right = FALSE
-    ),
-    purpose_label = stringr::str_to_sentence(gsub("_", " ", purpose)),
-    outcome = factor(
-      default,
-      levels = c(0, 1),
-      labels = c("Fully paid", "Charged off or defaulted")
-    ))
-
+      right = FALSE),
+purpose_label = stringr::str_to_sentence(gsub("_", " ", purpose)),
+outcome = factor(default,
+levels = c(0, 1),
+labels = c("Fully paid", "Charged off or defaulted")))
 default_summary <- function(data, group) {
   data |>
     group_by({{ group }}) |>
@@ -51,21 +43,16 @@ default_summary <- function(data, group) {
       n_loans = n(),
       n_defaults = sum(default),
       default_rate = mean(default),
-      .groups = "drop"
-    )}
-
+      .groups = "drop")}
 show_rate_table <- function(data, group_label) {
   data |>
     mutate(default_rate = scales::label_percent(accuracy = 0.1)(default_rate)) |>
     knitr::kable(
       col.names = c(group_label, "Loans", "Defaults", "Default rate"),
-      format.args = list(big.mark = ",")
-    )}
-
+      format.args = list(big.mark = ","))}
 percent_axis <- scales::label_percent(accuracy = 1)
 bar_fill <- "#326B87"
 ```
-
 ## Overall default rate
 
 We analyzed loans with a 36-month term issued between 2012 and 2014. We calculated the default rate as the proportion of loans recorded as charged off or in default.
@@ -87,9 +74,7 @@ loans |>
 ```{r grade}
 grade_rates <- default_summary(loans, grade) |>
   arrange(grade)
-
 show_rate_table(grade_rates, "Loan grade")
-
 ggplot(grade_rates, aes(x = grade, y = default_rate)) +
   geom_col(fill = bar_fill) +
   scale_y_continuous(labels = percent_axis) +
@@ -98,7 +83,6 @@ ggplot(grade_rates, aes(x = grade, y = default_rate)) +
     y = "Default rate") +
 theme_minimal()
 ```
-
 Default rates rose at every step from grade A to grade G, from 5.3% to 32.8%. The grade G estimate was based on 198 loans, whereas the grade A estimate was based on 60,495 loans.
 
 ## Default rate by loan purpose
@@ -106,9 +90,7 @@ Default rates rose at every step from grade A to grade G, from 5.3% to 32.8%. Th
 ```{r purpose, fig.height=5}
 purpose_rates <- default_summary(loans, purpose_label) |>
   arrange(desc(default_rate))
-
 show_rate_table(purpose_rates, "Loan purpose")
-
 ggplot(purpose_rates,
   aes(x = default_rate, y = reorder(purpose_label, default_rate))) +
   geom_col(fill = bar_fill) +
@@ -118,7 +100,6 @@ ggplot(purpose_rates,
     y = NULL) +
   theme_minimal()
 ```
-
 ## Default rate by employment length
 
 The data code less than one year of employment as 0 and ten or more years as 10.
@@ -129,10 +110,8 @@ employment_rates <- default_summary(loans, emp_length) |>
   mutate(emp_length = case_when(emp_length == 0 ~ "Less than 1 year",
 emp_length == 10 ~ "10 or more years",
 TRUE ~ as.character(emp_length)))
-
 show_rate_table(employment_rates, "Employment length (years)")
 ```
-
 ## Default rate by annual income
 
 ```{r income}
@@ -146,7 +125,6 @@ ggplot(income_rates, aes(x = default_rate, y = income_group)) +
     y = "Annual income") +
   theme_minimal()
 ```
-
 ## Default rate by debt-to-income ratio
 
 ```{r dti}
@@ -160,7 +138,6 @@ ggplot(dti_rates, aes(x = dti_group, y = default_rate)) +
     y = "Default rate") +
   theme_minimal()
 ```
-
 ## Borrower and loan characteristics by outcome
 
 ```{r outcome-summary}
