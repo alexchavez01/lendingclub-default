@@ -176,8 +176,8 @@ median_employment = median(emp_length),
   ) |>
   knitr::kable(
     digits = 2,
-    col.names = c("Loan outcome", "Loans", "Median loan amount ($)",
-"Median income ($)", "Median DTI", "Median interest rate (%)",
+    col.names = c("Loan outcome", "Loans", "Median loan amount",
+"Median income", "Median DTI", "Median interest rate (%)",
 "Median employment (years)"),
     format.args = list(big.mark = ","))
 ```
