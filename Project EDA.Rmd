@@ -42,8 +42,7 @@ loans <- loans |>
       default,
       levels = c(0, 1),
       labels = c("Fully paid", "Charged off or defaulted")
-    )
-  )
+    ))
 
 default_summary <- function(data, group) {
   data |>
@@ -53,8 +52,7 @@ default_summary <- function(data, group) {
       n_defaults = sum(default),
       default_rate = mean(default),
       .groups = "drop"
-    )
-}
+    )}
 
 show_rate_table <- function(data, group_label) {
   data |>
@@ -62,8 +60,7 @@ show_rate_table <- function(data, group_label) {
     knitr::kable(
       col.names = c(group_label, "Loans", "Defaults", "Default rate"),
       format.args = list(big.mark = ",")
-    )
-}
+    )}
 
 percent_axis <- scales::label_percent(accuracy = 1)
 bar_fill <- "#326B87"
@@ -71,8 +68,7 @@ bar_fill <- "#326B87"
 
 ## Overall default rate
 
-The analysis covers 36-month loans issued from 2012 through 2014. The
-default rate is the share of loans classified as charged off or defaulted.
+We analyzed loans with a 36-month term issued between 2012 and 2014. We calculated the default rate as the proportion of loans recorded as charged off or in default.
 
 ```{r overall-default-rate}
 loans |>
@@ -106,9 +102,7 @@ ggplot(grade_rates, aes(x = grade, y = default_rate)) +
   theme_minimal()
 ```
 
-The observed default rate increased across all seven grades, from
-5.3% for grade A to 32.8% for grade G. Grade G contained only 198 loans,
-compared with 60,495 loans in grade A.
+Default rates rose at every step from grade A to grade G, from 5.3% to 32.8%. The grade G estimate was based on 198 loans, whereas the grade A estimate was based on 60,495 loans.
 
 ## Default rate by loan purpose
 
@@ -134,8 +128,7 @@ ggplot(
 
 ## Default rate by employment length
 
-The data code less than one year of employment as 0 and ten or more
-years as 10.
+The data code less than one year of employment as 0 and ten or more years as 10.
 
 ```{r employment}
 employment_rates <- default_summary(loans, emp_length) |>
