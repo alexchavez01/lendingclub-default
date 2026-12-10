@@ -46,8 +46,8 @@ If you only want to run the EDA or modeling files, you can skip this step, since
 1. Clone or download this repo, then open the project folder in RStudio and set it as your working directory (**Session → Set Working Directory → To Project Directory**, or open the files from inside the folder).
 2. Run the files in order by opening each one and clicking **Knit**:
    1. `01_clean_data.Rmd` creates `data/loans_clean.rds` and `data/cleaning_log.csv`. This step needs the raw CSV and takes a few minutes because the file is large.
-   2. `02_eda.Rmd` loads the clean data and makes the exploratory tables and plots.
-   3. `03_modeling.Rmd` loads the clean data, fits the models, and reports the test-set results.
+   2. `Project EDA.Rmd` loads the clean data and makes the exploratory tables and plots.
+   3. `FP_modeling.Rmd` loads the clean data, fits the models, and reports the test-set results.
 3. Each file produces an HTML report with its code, output, and plots.
  
 Any script can load the clean data with:
