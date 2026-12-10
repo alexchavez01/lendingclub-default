@@ -4,7 +4,7 @@ Alex Chavez, Anis Jad, Yixue Wang
  
 ## Abstract
  
-This study investigates which borrower characteristics and loan attributes are associated with default among LendingClub loans, and examines whether these factors can enhance the ability to predict defaults beyond what is captured by the "loan grade" alone. The analysis focuses on 290,091 fully settled 36-month loans issued between 2012 and 2014, with loans classified as "charged off" or "defaulted" categorized as defaults. The overall default rate is 12.9%. Default rates increase as loan grades decline: from 5.3% for Grade A loans to 32.8% for Grade G loans. In general, higher-income groups exhibit lower default rates, while default rates vary from 10.1% to 18.2% across different debt-to-income ratio categories. Differences in default rates across groups with varying lengths of employment are relatively minor. To assess whether borrower characteristics and loan attributes provide additional predictive value, this study constructs and compares three modeling approaches: logistic regression based solely on loan grade, multivariate logistic regression, and decision tree models. These models are evaluated using an "out-of-time" test set.
+This study investigates how borrower and loan characteristics relate to loan default and whether they improve predictive performance beyond LendingClub's loan grade alone. Using 290,091 loans issued between 2012 and 2014, we conducted an exploratory data analysis and compared logistic regression and decision tree models. Although several characteristics were significantly associated with default, their inclusion only marginally improved predictive performance, with the AUC increasing from 0.6518 to 0.6658. These findings suggest that LendingClub's grading system already captures much of the predictive information provided by the characteristics examined.
  
 ## Project files
  
@@ -12,7 +12,7 @@ This study investigates which borrower characteristics and loan attributes are a
 | --- | --- | --- |
 | `01_clean_data.Rmd` | Reads the raw data, cleans it, and saves the clean dataset | Alex Chavez |
 | `Project EDA.Rmd` | Exploratory analysis: default rates by grade, income, DTI, purpose, and employment length | Yixue Wang |
-| `FP_modeling.Rmd` | Grade-only logistic regression, full logistic regression, and decision tree, evaluated on the 2014 test set | Anis Jad |
+| `FP_modeling.Rmd` | Grade-only logistic regression, Multiple logistic regression, and decision tree evaluated | Anis Jad |
 | `data/raw/` | Folder for the raw CSV (not on GitHub, see below) | |
 | `data/loans_clean.rds` | Clean dataset used by the EDA and modeling files | |
 | `data/cleaning_log.csv` | Number of loans removed at each cleaning step | |
