@@ -12,7 +12,7 @@ This study investigates how borrower and loan characteristics relate to loan def
 | --- | --- | --- |
 | `01_clean_data.Rmd` | Reads the raw data, cleans it, and saves the clean dataset | Alex Chavez |
 | `Project EDA.Rmd` | Exploratory analysis: default rates by grade, income, DTI, purpose, and employment length | Yixue Wang |
-| `FP_modeling.Rmd` | Grade-only logistic regression, Multiple logistic regression, and decision tree evaluated | Anis Jad |
+| `FP_modeling.Rmd` | Grade-only logistic regression, Multiple logistic regression, and decision tree evaluated | Anis Hassini |
 | `data/raw/` | Folder for the raw CSV (not on GitHub, see below) | |
 | `data/loans_clean.rds` | Clean dataset used by the EDA and modeling files | |
 | `data/cleaning_log.csv` | Number of loans removed at each cleaning step | |
